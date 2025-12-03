@@ -30,4 +30,5 @@ class AuthenticationBloc extends Bloc<AuthenticationEvent, AuthenticationState> 
       emit(AuthFailure(e.toString()));
     }
   }
+  
 }

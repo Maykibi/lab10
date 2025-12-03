@@ -1,21 +1,21 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_application_3/pages/main_page.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'package:flutter_application_3/constants/colors.dart';
 import 'package:flutter_application_3/constants/text_styles_value.dart';
 import 'package:flutter_application_3/translations/codegen_loader.g.dart';
 import 'package:flutter_application_3/translations/locale_keys.g.dart';
 
-
+import 'package:flutter_application_3/pages/main_page.dart';
 import 'package:flutter_application_3/bloc/authentication_bloc.dart';
 import 'package:flutter_application_3/repositories/auth_repository.dart';
-
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await EasyLocalization.ensureInitialized();
+
   runApp(
     EasyLocalization(
       supportedLocales: const [Locale('kk'), Locale('ru')],
@@ -27,6 +27,7 @@ void main() async {
   );
 }
 
+/// === ROOT APP СO ScreenUtil + BLoC + Repository ===
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -40,7 +41,8 @@ class MyApp extends StatelessWidget {
         return RepositoryProvider(
           create: (_) => AuthenticationRepository(),
           child: BlocProvider(
-            create: (ctx) => AuthenticationBloc(authRepository: ctx.read<AuthenticationRepository>()),
+            create: (ctx) =>
+                AuthenticationBloc(authRepository: ctx.read<AuthenticationRepository>()),
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
               title: 'Flutter Demo',
@@ -49,7 +51,8 @@ class MyApp extends StatelessWidget {
               locale: context.locale,
               theme: ThemeData(
                 primarySwatch: Colors.blue,
-                textTheme: Typography.englishLike2018.apply(fontSizeFactor: 1.sp),
+                textTheme: Typography.englishLike2018.apply(fontSizeFactor: 1.sp,
+                bodyColor: AppColors.black,displayColor: AppColors.black),
               ),
               home: const HomePage(title: 'Registration Page'),
             ),
@@ -60,7 +63,7 @@ class MyApp extends StatelessWidget {
   }
 }
 
-// ======= REGISTRATION PAGE (HomePage) ======= //
+/// ======= REGISTRATION PAGE (HomePage) ======= ///
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.title = 'My Flutter App'});
   final String title;
@@ -71,14 +74,21 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   bool _hidePass = true;
+
   final _formKey = GlobalKey<FormState>();
 
+  // Контроллеры
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _storyController = TextEditingController();
   final _passController = TextEditingController();
   final _confirmPassController = TextEditingController();
+
+  // FocusNodes (из первого варианта)
+  final _nameFocus = FocusNode();
+  final _phoneFocus = FocusNode();
+  final _passFocus = FocusNode();
 
   @override
   void dispose() {
@@ -88,7 +98,20 @@ class _HomePageState extends State<HomePage> {
     _storyController.dispose();
     _passController.dispose();
     _confirmPassController.dispose();
+
+    _nameFocus.dispose();
+    _phoneFocus.dispose();
+    _passFocus.dispose();
     super.dispose();
+  }
+
+  void _fieldFocusChange(
+    BuildContext context,
+    FocusNode currentFocus,
+    FocusNode nextFocus,
+  ) {
+    currentFocus.unfocus();
+    FocusScope.of(context).requestFocus(nextFocus);
   }
 
   @override
@@ -101,15 +124,17 @@ class _HomePageState extends State<HomePage> {
             MaterialPageRoute(builder: (_) => const MainPage()),
           );
         } else if (state is AuthFailure) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(state.error)));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(state.error)),
+          );
         }
       },
       child: Scaffold(
         appBar: AppBar(
           title: Text(LocaleKeys.title.tr()),
           centerTitle: true,
-          titleTextStyle: AppTextStyles.titleStyle,
+          titleTextStyle: AppTextStyles.px12blue,
+          
         ),
         body: Form(
           key: _formKey,
@@ -138,12 +163,24 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// ======= POLYA FORMЫ (объединённые) ======= ///
+
   Widget buildUserNameField() {
     return TextFormField(
+      focusNode: _nameFocus,
+      autofocus: true,
+      onFieldSubmitted: (_) {
+        _fieldFocusChange(context, _nameFocus, _phoneFocus);
+      },
       controller: _nameController,
       decoration: InputDecoration(
         labelText: LocaleKeys.fullName.tr(),
+        hintText: LocaleKeys.fullName.tr(),
         prefixIcon: const Icon(Icons.person),
+        suffixIcon: GestureDetector(
+          child: Icon(Icons.delete_outline, color: AppColors.error),
+          onTap: () => _nameController.clear(),
+        ),
         enabledBorder: _borderDefault(),
         focusedBorder: _borderFocused(),
       ),
@@ -153,12 +190,18 @@ class _HomePageState extends State<HomePage> {
 
   Widget buildPhoneNumberField() {
     return TextFormField(
+      focusNode: _phoneFocus,
       controller: _phoneController,
       keyboardType: TextInputType.phone,
       decoration: InputDecoration(
         labelText: LocaleKeys.phoneNumber.tr(),
         hintText: '(XXX) XXX-XXXX',
-        prefixIcon: const Icon(Icons.phone),
+        helperText: 'Phone format (XXX) XXX-XXXX',
+        prefixIcon: const Icon(Icons.call),
+        suffixIcon: GestureDetector(
+          child: Icon(Icons.delete_outline, color: AppColors.error),
+          onTap: () => _phoneController.clear(),
+        ),
         enabledBorder: _borderDefault(),
         focusedBorder: _borderFocused(),
       ),
@@ -172,6 +215,7 @@ class _HomePageState extends State<HomePage> {
       keyboardType: TextInputType.emailAddress,
       decoration: InputDecoration(
         labelText: LocaleKeys.emailAddress.tr(),
+        hintText: LocaleKeys.emailAddress.tr(),
         prefixIcon: const Icon(Icons.email),
         enabledBorder: _borderDefault(),
         focusedBorder: _borderFocused(),
@@ -183,19 +227,28 @@ class _HomePageState extends State<HomePage> {
   Widget buildPassField() {
     return TextFormField(
       controller: _passController,
+      focusNode: _passFocus,
       obscureText: _hidePass,
       maxLength: 16,
       decoration: InputDecoration(
         labelText: LocaleKeys.password.tr(),
-        prefixIcon: const Icon(Icons.lock),
+        hintText: LocaleKeys.password.tr(),
+        icon: const Icon(Icons.lock),
         suffixIcon: IconButton(
           icon: Icon(_hidePass ? Icons.visibility : Icons.visibility_off),
-          onPressed: () => setState(() => _hidePass = !_hidePass),
+          onPressed: () {
+            setState(() {
+              _hidePass = !_hidePass;
+            });
+          },
         ),
         enabledBorder: _borderDefault(),
         focusedBorder: _borderFocused(),
       ),
       validator: _validatorPassword,
+      onFieldSubmitted: (_) {
+        _fieldFocusChange(context, _passFocus, FocusNode());
+      },
     );
   }
 
@@ -203,12 +256,18 @@ class _HomePageState extends State<HomePage> {
     return TextFormField(
       controller: _confirmPassController,
       obscureText: _hidePass,
+      maxLength: 16,
       decoration: InputDecoration(
         labelText: LocaleKeys.confirmPassword.tr(),
-        prefixIcon: const Icon(Icons.check),
+        hintText: LocaleKeys.confirmPassword.tr(),
+        icon: const Icon(Icons.check),
         suffixIcon: IconButton(
           icon: Icon(_hidePass ? Icons.visibility : Icons.visibility_off),
-          onPressed: () => setState(() => _hidePass = !_hidePass),
+          onPressed: () {
+            setState(() {
+              _hidePass = !_hidePass;
+            });
+          },
         ),
         enabledBorder: _borderDefault(),
         focusedBorder: _borderFocused(),
@@ -222,6 +281,7 @@ class _HomePageState extends State<HomePage> {
       controller: _storyController,
       minLines: 3,
       maxLines: 5,
+      keyboardType: TextInputType.multiline,
       decoration: InputDecoration(
         labelText: LocaleKeys.lifeStory.tr(),
         alignLabelWithHint: true,
@@ -232,11 +292,13 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// ======= КНОПКИ ======= ///
 
   Widget buildButtonSubmit() {
     return BlocBuilder<AuthenticationBloc, AuthenticationState>(
       builder: (context, state) {
         final isLoading = state is AuthLoading;
+
         return SizedBox(
           width: double.infinity,
           height: 50,
@@ -249,12 +311,14 @@ class _HomePageState extends State<HomePage> {
                 ? null
                 : () {
                     if (_formKey.currentState!.validate()) {
-                      context.read<AuthenticationBloc>().add(SignUpRequested(
-                            email: _emailController.text.trim(),
-                            password: _passController.text,
-                            name: _nameController.text.trim(),
-                            phone: _phoneController.text.trim(),
-                          ));
+                      context.read<AuthenticationBloc>().add(
+                            SignUpRequested(
+                              email: _emailController.text.trim(),
+                              password: _passController.text,
+                              name: _nameController.text.trim(),
+                              phone: _phoneController.text.trim(),
+                            ),
+                          );
                     }
                   },
             child: isLoading
@@ -286,7 +350,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ======= BORDERS ======= //
+  /// ======= BORDERS ======= ///
   OutlineInputBorder _borderDefault() => OutlineInputBorder(
         borderRadius: const BorderRadius.all(Radius.circular(20.0)),
         borderSide: BorderSide(color: AppColors.black, width: 2.0),
@@ -297,7 +361,8 @@ class _HomePageState extends State<HomePage> {
         borderSide: BorderSide(color: AppColors.azure, width: 2.0),
       );
 
-  // ======= VALIDATORS (НИЖЕ ОТДЕЛЬНО) ======= //
+  /// ======= VALIDATORS ======= ///
+
   String? _validatorName(String? value) {
     if (value == null || value.isEmpty) {
       return 'This field is required';
